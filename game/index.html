@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Cartographer's Atlas — A Spot-the-Difference Survey</title>
+<link rel="stylesheet" href="css/atlas.css">
+</head>
+<body>
+<div id="viewport">
+  <div id="stage" aria-label="The Cartographer's Atlas game">
+    <canvas id="board" width="1280" height="800"></canvas>
+
+    <!-- ======= HUD (playing / demo) ======= -->
+    <header id="hud" class="hidden">
+      <div class="hud-plate">
+        <div id="hud-plate-no" class="hud-plate-no">PLATE I</div>
+        <div id="hud-plate-name" class="hud-plate-name">—</div>
+        <div id="hud-mode" class="hud-mode">CAMPAIGN</div>
+      </div>
+
+      <div class="hud-remaining" title="Differences still to find">
+        <span id="hud-remaining-num">8</span>
+        <span class="hud-remaining-label">LEFT<br>TO FIND</span>
+      </div>
+
+      <div class="hud-timer">
+        <div class="hud-timer-row">
+          <span class="hud-caption">TIME</span>
+          <span id="hud-time">3:00</span>
+        </div>
+        <div class="timer-track"><div id="timer-fill"></div></div>
+      </div>
+
+      <div class="hud-score">
+        <span class="hud-caption">SCORE</span>
+        <span id="hud-score-num">0</span>
+      </div>
+
+      <div class="hud-streak" id="hud-streak" title="Find streak">
+        <svg class="flame" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 1.5c1.2 3.4-.6 5.2-2.1 7C8.4 10.3 7 12 7 14.6A5.4 5.4 0 0 0 12.4 20 5.6 5.6 0 0 0 18 14.4c0-2-.9-3.6-1.9-5-.4 1-1 1.8-2 2.4.3-3.6-.6-7.4-2.1-10.3z"/>
+        </svg>
+        <span id="hud-streak-num">×0</span>
+      </div>
+
+      <div class="hud-actions">
+        <button id="btn-hint" class="btn btn-hud" type="button" title="Reveal one difference (−10s) [H]">
+          Hint <span id="hint-charges" class="charges">●●●</span>
+        </button>
+        <button id="btn-lens" class="btn btn-hud" type="button" title="Magnifier lens 2× [L]" aria-pressed="false">Lens</button>
+        <button id="btn-mute" class="btn btn-hud btn-icon" type="button" title="Sound on/off [M]" aria-pressed="false">♪</button>
+        <button id="btn-pause" class="btn btn-hud btn-icon" type="button" title="Pause [P]">❚❚</button>
+      </div>
+    </header>
+
+    <div id="toast" class="hidden" role="status"></div>
+
+    <!-- ======= Narration log ======= -->
+    <section id="log" class="hidden" aria-label="Surveyor's log of finds">
+      <div class="log-title">Surveyor's<br>Log</div>
+      <ol id="log-list"></ol>
+      <div id="log-empty">No discrepancies recorded yet. Compare the surveyed chart with the printed plate, and mark every place they disagree.</div>
+    </section>
+
+    <!-- ======= Cover ======= -->
+    <section id="screen-cover" class="screen">
+      <div class="cover-banner">
+        <div class="cover-rule"><span class="cover-diamond">◆</span></div>
+        <h1>The Cartographer's Atlas</h1>
+        <p class="cover-sub">Twelve island charts, surveyed true and printed false.<br>
+        Find every place the printer lied.</p>
+      </div>
+      <nav class="cover-modes" aria-label="Game modes">
+        <button class="btn btn-mode" data-mode="campaign" type="button">
+          <span class="btn-mode-name">Campaign</span>
+          <span class="btn-mode-desc">Twelve plates · earn stars · unlock the atlas</span>
+        </button>
+        <button class="btn btn-mode" data-mode="timed" type="button">
+          <span class="btn-mode-name">Timed</span>
+          <span class="btn-mode-desc">Same charts, three-fifths the hour, double score</span>
+        </button>
+        <button class="btn btn-mode" data-mode="daily" type="button">
+          <span class="btn-mode-name">Daily Plate</span>
+          <span class="btn-mode-desc">One chart, seeded by today's date</span>
+        </button>
+        <button class="btn btn-mode" data-mode="endless" type="button">
+          <span class="btn-mode-name">Endless Survey</span>
+          <span class="btn-mode-desc">Plate after plate until the light fails</span>
+        </button>
+      </nav>
+      <div class="cover-foot">
+        <button id="btn-cover-atlas" class="btn btn-ghost" type="button">Atlas Index</button>
+        <button id="btn-cover-how" class="btn btn-ghost" type="button">How to Play</button>
+        <button id="btn-cover-settings" class="btn btn-ghost" type="button">Settings</button>
+        <span class="cover-progress" id="cover-progress"></span>
+      </div>
+    </section>
+
+    <!-- ======= Atlas index ======= -->
+    <section id="screen-atlas" class="screen sheet-screen hidden">
+      <div class="sheet sheet-wide">
+        <div class="sheet-head">
+          <div>
+            <h2>Atlas Index</h2>
+            <p class="sheet-sub" id="atlas-sub">Twelve plates · 162 discrepancies in all</p>
+          </div>
+          <button class="btn btn-ghost" data-close type="button">← Back</button>
+        </div>
+        <div id="atlas-grid" class="atlas-grid"></div>
+        <p class="sheet-note">A plate unlocks when the one before it is completed. Stars are awarded for a swift, unaided survey.</p>
+      </div>
+    </section>
+
+    <!-- ======= How to play ======= -->
+    <section id="screen-how" class="screen sheet-screen hidden">
+      <div class="sheet">
+        <div class="sheet-head">
+          <h2>How to Play</h2>
+          <button class="btn btn-ghost" data-close type="button">← Back</button>
+        </div>
+        <div class="how-body">
+          <p>Each plate shows the same island twice: <b>AS SURVEYED</b> on the left,
+          <b>AS PRINTED</b> on the right. The printer has introduced errors —
+          things removed, recoloured, moved, resized, flipped, swapped, re-patterned,
+          or invented outright.</p>
+          <ul>
+            <li><b>Click</b> either chart where they disagree. A correct mark rings the spot on <b>both</b> charts.</li>
+            <li>A wrong mark costs <b>5 seconds</b> and breaks your streak.</li>
+            <li><b>Hint</b> (3 per plate) pulses one remaining error, for <b>10 seconds</b>.</li>
+            <li><b>Lens</b> gives a 2× magnifier that follows your pointer.</li>
+            <li>Find them all before the hour runs out — leftover seconds become bonus score. Marking an already-found spot is free.</li>
+          </ul>
+          <p class="how-keys"><b>Keyboard:</b> arrow keys move the reticle · <b>Tab</b> switches chart ·
+          <b>Enter</b> marks · <b>H</b> hint · <b>L</b> lens (or hold <b>Shift</b> / right button) ·
+          <b>P</b> pause · <b>M</b> mute · <b>Esc</b> back</p>
+          <p>Chained finds raise a combo: ×1.5 from a streak of three, ×2 from six.
+          In <b>Endless Survey</b> every find banks seconds; clear a plate for +15s and a hint.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======= Settings ======= -->
+    <section id="screen-settings" class="screen sheet-screen hidden">
+      <div class="sheet sheet-narrow">
+        <div class="sheet-head">
+          <h2>Settings</h2>
+          <button class="btn btn-ghost" data-close type="button">← Back</button>
+        </div>
+        <div class="settings-list">
+          <label class="setting"><span>Sound effects</span>
+            <input type="checkbox" id="set-sound" checked><span class="toggle"></span></label>
+          <label class="setting"><span>Ambient sea &amp; gulls</span>
+            <input type="checkbox" id="set-ambient" checked><span class="toggle"></span></label>
+          <label class="setting"><span>Place-name labels</span>
+            <input type="checkbox" id="set-labels" checked><span class="toggle"></span></label>
+          <label class="setting"><span>Ink-sparkle particles</span>
+            <input type="checkbox" id="set-particles" checked><span class="toggle"></span></label>
+          <label class="setting"><span>Larger click targets</span>
+            <input type="checkbox" id="set-big-targets"><span class="toggle"></span></label>
+          <label class="setting"><span>High-contrast rings</span>
+            <input type="checkbox" id="set-contrast"><span class="toggle"></span></label>
+          <label class="setting"><span>Lens on at plate start</span>
+            <input type="checkbox" id="set-lens-default"><span class="toggle"></span></label>
+          <label class="setting"><span>Reduce motion</span>
+            <input type="checkbox" id="set-motion"><span class="toggle"></span></label>
+        </div>
+        <button id="btn-reset-progress" class="btn btn-danger" type="button">Burn the atlas (reset progress)</button>
+      </div>
+    </section>
+
+    <!-- ======= Pause ======= -->
+    <section id="screen-pause" class="screen sheet-screen hidden">
+      <div class="sheet sheet-narrow sheet-centre">
+        <h2>Survey Suspended</h2>
+        <p class="sheet-sub">The tide waits for no one — except now.</p>
+        <div class="sheet-actions-col">
+          <button id="btn-resume" class="btn btn-primary" type="button">Resume</button>
+          <button id="btn-pause-restart" class="btn" type="button">Restart Plate</button>
+          <button id="btn-pause-settings" class="btn" type="button">Settings</button>
+          <button id="btn-pause-quit" class="btn" type="button">Abandon to Cover</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======= Complete ======= -->
+    <section id="screen-complete" class="screen sheet-screen hidden">
+      <div class="sheet sheet-result">
+        <div class="result-kicker" id="complete-kicker">PLATE I · SURVEY COMPLETE</div>
+        <h2 id="complete-title">The chart is true again.</h2>
+        <div id="complete-stars" class="stars" aria-label="Stars earned">★★★</div>
+        <div class="result-stats">
+          <div><span class="hud-caption">TIME</span><b id="complete-time">0:00</b></div>
+          <div><span class="hud-caption">SCORE</span><b id="complete-score">0</b></div>
+          <div><span class="hud-caption">BEST STREAK</span><b id="complete-streak">×0</b></div>
+          <div><span class="hud-caption">ERRORS</span><b id="complete-errors">0</b></div>
+        </div>
+        <h3 class="result-log-title">The printer's errors, as recorded</h3>
+        <ol id="complete-list" class="result-list"></ol>
+        <div class="sheet-actions">
+          <button id="btn-complete-next" class="btn btn-primary" type="button">Next Plate →</button>
+          <button id="btn-complete-replay" class="btn" type="button">Survey Again</button>
+          <button id="btn-complete-atlas" class="btn" type="button">Atlas Index</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======= Failed ======= -->
+    <section id="screen-failed" class="screen sheet-screen hidden">
+      <div class="sheet sheet-narrow sheet-centre">
+        <div class="result-kicker">THE LIGHT HAS FAILED</div>
+        <h2 id="failed-title">Out of time.</h2>
+        <p class="sheet-sub" id="failed-sub">3 discrepancies remain unmarked.</p>
+        <div class="sheet-actions-col">
+          <button id="btn-failed-retry" class="btn btn-primary" type="button">Try the Plate Again</button>
+          <button id="btn-failed-atlas" class="btn" type="button">Atlas Index</button>
+          <button id="btn-failed-cover" class="btn" type="button">Back to Cover</button>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
